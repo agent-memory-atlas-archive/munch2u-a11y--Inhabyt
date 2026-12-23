@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+here=$(dirname "$(readlink -f "$0")")
+if [ "${1:-}" = --setup ]; then
+    exec /usr/bin/python3 "$here/launcher.py"
+fi
+if [ "${1:-}" = --maintain ]; then
+    exec "$here/.venv/bin/python" "$here/maintenance.py"
+fi
+if [ ! -x "$here/.venv/bin/python" ] || [ ! -f "$here/.venv/ready" ]; then
+    if [ "$#" = 0 ]; then
+        exec /usr/bin/python3 "$here/launcher.py"
+    fi
+    "$here/setup"
+fi
+exec "$here/.venv/bin/python" "$here/app.py" "$@"

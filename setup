@@ -1,0 +1,109 @@
+#!/bin/sh
+# Install this checkout without creating an identity or starting the microphone.
+set -eu
+umask 077
+cd "$(dirname "$(readlink -f "$0")")"
+export PATH="$HOME/.local/bin:$PATH"
+echo "==> Checking this computer"
+for program in uv ollama pw-dump pw-play pw-record wpctl; do
+    command -v "$program" >/dev/null || { echo "Missing $program. See README.md for prerequisites." >&2; exit 1; }
+done
+/usr/bin/python3 -c 'import gi; gi.require_version("Gtk","3.0"); from gi.repository import Gtk'
+ollama list >/dev/null
+
+echo "==> Installing the app and browser"
+if [ ! -x .venv/bin/python ]; then
+    uv venv --python /usr/bin/python3 --system-site-packages .venv
+fi
+py=.venv/bin/python
+uv pip install --python "$py" -r requirements.txt
+PLAYWRIGHT_SKIP_BROWSER_GC=1 "$py" -m playwright install chromium --no-shell
+
+echo "==> Preparing speech and listening"
+"$py" -m piper.download_voices --download-dir data/voices en_US-lessac-medium
+"$py" - <<'PY'
+import os
+from pathlib import Path
+from faster_whisper.utils import download_model
+
+model = os.getenv('INHABYT_WHISPER', os.getenv('CLOSEDAI_WHISPER', os.getenv('JUNE_WHISPER', 'base.en')))
+if not Path(model).is_dir():
+    try:
+        folder = Path(download_model(model, local_files_only=True))
+    except FileNotFoundError:
+        folder = None
+    if not folder or not (folder/'model.bin').is_file():
+        download_model(model)
+PY
+
+echo "==> Preparing the local models"
+checker=$("$py" - <<'PY'
+from memory import CHECK, REVISIONS, checkpoint
+if CHECK in REVISIONS:
+    checkpoint(download=True)
+else:
+    print(CHECK)
+PY
+)
+for model in "${INHABYT_MODEL:-${CLOSEDAI_MODEL:-${JUNE_MODEL:-qwen3.5:9b}}}" "${INHABYT_WORKER:-${CLOSEDAI_WORKER:-${JUNE_WORKER:-}}}" "$checker" qwen3.5:4b qwen3-embedding:0.6b; do
+    [ -z "$model" ] || ollama show "$model" >/dev/null 2>&1 || ollama pull "$model"
+done
+
+echo "==> Adding application shortcuts"
+apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+mkdir -p "$apps"
+desktop=$(xdg-user-dir DESKTOP 2>/dev/null || true)
+shortcut() {
+    file="$apps/$1.desktop"
+    cat > "$file" <<EOF
+[Desktop Entry]
+Type=Application
+Name=$2
+Comment=$3
+Exec="$PWD/inhabyt"$4
+Path=$PWD
+Icon=$PWD/inhabyt.svg
+StartupWMClass=$1
+Terminal=false
+Categories=Utility;
+EOF
+    if [ "${add_desktop}" = yes ] && [ -d "$desktop" ] && [ "$desktop" != "$HOME" ]; then
+        install -m 755 "$file" "$desktop/$1.desktop"
+        gio set "$desktop/$1.desktop" metadata::trusted true || true
+    fi
+}
+add_desktop=no
+if [ "${1:-}" = --desktop ]; then add_desktop=yes; fi
+shortcut inhabyt "Inhabyt" "Open your Inhabyt Agent" ""
+shortcut inhabyt-setup "Inhabyt Setup" "Install or refresh Inhabyt and get help" " --setup"
+# Run independently of the desktop window, using the same profile as the launcher.
+if [ -d "${XDG_RUNTIME_DIR:-}/systemd" ] && command -v systemctl >/dev/null; then
+    units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+    mkdir -p "$units"
+    cat > "$units/inhabyt-maintenance.service" <<EOF
+[Unit]
+Description=Review Inhabyt memories and skills
+
+[Service]
+Type=oneshot
+ExecStart="$PWD/inhabyt" --maintain
+Nice=10
+EOF
+    cat > "$units/inhabyt-maintenance.timer" <<'EOF'
+[Unit]
+Description=Overnight Inhabyt maintenance
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+    systemctl --user daemon-reload
+    systemctl --user enable --now inhabyt-maintenance.timer
+else
+    echo "No systemd user session. Run ./inhabyt --maintain to review manually."
+fi
+touch .venv/ready
+echo "Inhabyt is installed in $PWD."

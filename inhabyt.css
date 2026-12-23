@@ -1,0 +1,36 @@
+/* Shared by the system GTK installer and the installed desktop app. */
+window, dialog, .dialog-vbox { background: #0d1c26; color: #ecf6f5; }
+label { color: inherit; }
+.title { font-size: 23px; font-weight: bold; }
+.eyebrow { font-size: 11px; font-weight: bold; letter-spacing: 2px; color: #7be4d0; }
+.detail, .detail label { color: #adbfca; font-size: 13px; }
+.section { font-size: 15px; font-weight: bold; }
+.panel, textview, textview text, viewport { background: #132733; color: #e8f3f8; }
+.panel { border-radius: 15px; border: 1px solid #27404c; }
+separator { background: #2b4350; }
+button, entry, combobox button {
+  background: #19323f; color: #e5f4f4; box-shadow: none; text-shadow: none;
+  border: 1px solid #34505e; border-radius: 10px; padding: 7px 13px;
+}
+button:hover { background: #25495a; border-color: #478274; }
+button:checked { background: #144840; color: #8ef3d7; border-color: #328675; }
+button:disabled { color: #79919e; background: #162936; border-color: #253d4a; }
+button.primary { background: #78e8cc; color: #092d30; font-weight: bold; border-color: #78e8cc; padding: 8px 19px; }
+button.primary:hover { background: #a3f6dd; }
+button.primary:disabled { background: #274c50; color: #95b1b5; border-color: #274c50; }
+entry { background: #0c1a23; caret-color: #78e8cc; }
+entry:focus, button:focus { border-color: #78e8cc; }
+entry placeholder { color: #8ca3ae; }
+selection { background: #286b68; color: white; }
+checkbutton, expander, expander title, expander arrow { color: #c9dce4; }
+check:checked { background: #287568; color: white; }
+progressbar trough { border: none; background: #23414d; min-height: 5px; }
+progressbar progress { background: #78e8cc; border: none; min-height: 5px; }
+.light { min-width: 10px; min-height: 10px; border-radius: 50%; background: #91a7b4; }
+.light.on { background: #72f5d1; box-shadow: 0 0 9px 2px alpha(#47ebbf,.45); }
+.light.active { background: #ffda8d; animation: breathe 1.8s ease-in-out infinite alternate; }
+.light.error { background: #ff987f; box-shadow: 0 0 8px 1px alpha(#ff9378,.5); }
+@keyframes breathe {
+  from { box-shadow: 0 0 5px 1px alpha(#ffc369,.3); }
+  to { box-shadow: 0 0 13px 4px alpha(#ffd088,.65); }
+}
